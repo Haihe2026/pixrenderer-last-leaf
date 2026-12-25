@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Last Leaf • Teruns</title>
+<style>
+*{box-sizing:border-box}body{background:#172830;color:#ffedcf;font:16px/1.5 system-ui;margin:0 auto;padding:16px;max-width:1030px}h1{font:italic bold clamp(32px,5vw,54px)/1.1 Georgia;margin:0}header,section,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}small,output{font:12px monospace;letter-spacing:.06em;color:#f7cf96}canvas{display:block;width:100%;border-radius:12px;margin:15px 0}button{background:#2a454e;border:1px solid #597174;font:bold 14px system-ui;color:inherit;border-radius:9px;padding:10px;min-height:44px;cursor:pointer}button[aria-pressed=true],#play{background:#ffbd62;color:#28252a;border-color:transparent}input{accent-color:#ffbf60;flex:1;min-width:70px;height:36px}section{justify-content:flex-start;margin-bottom:10px}footer{border-top:1px solid #43616b;padding-top:13px;font-size:14px}a{color:#ffe0ab}p{margin:8px 0;color:#c6d8d5;font-size:14px}button:disabled{opacity:.55}#msg{color:#f7cf96}body{padding-bottom:36px}
+</style>
+<header><h1>The Last Leaf</h1><small>TERUNS &nbsp;/&nbsp; 24 FPS</small></header>
+<canvas width="1280" height="704" id="view" aria-label="A golden dog leans out of an autumn orchard truck to catch a leaf"></canvas>
+<section><button id="play">Play</button><input id="time" aria-label="Frame" type="range" min="0" max="188" value="0"><output id="num"></output></section>
+<section><button id="art">Paint</button><button id="draft">Structure</button><button id="split">Split</button><input id="edge" type="range" aria-label="Wipe position" value="50" hidden></section>
+<section><button id="save">Frame PNG</button><button id="exporter">Structure MP4</button><button id="beauty">Paint MP4</button></section>
+<p id="msg" role="status">Pause to compare the wheel spokes. Watch the pup’s nose as the truck stops.</p>
+<p>Original code animation for a PixRenderer input study. No inference here. The two MP4 buttons always render the full named pass in a compatible browser.</p>
+<footer><a href="https://teruns.com/before-after-studio?utm_source=github&utm_medium=last_leaf&utm_campaign=before-after-studio&utm_content=before-after-studio">Compare two stills in Teruns ↗</a><a href="https://github.com/Haihe2026/awesome-ai-motion-examples">More motion examples ↗</a></footer>
+<script>
+'use strict';
+const by=id=>document.getElementById(id),view=by('view'),c=view.getContext('2d',{alpha:false}),W=1280,H=704,N=189,PI=Math.PI,{sin,cos,pow}=Math
+let mono=false,seed=3
+function rng(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+function S(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+function color(x){if(!mono||typeof x!=='string'||x[0]!=='#')return x
+ let v=parseInt(x.slice(1),16),n=Math.round(((v>>16)*.34+((v>>8)&255)*.5+(v&255)*.16)/20)*19+10
+ return 'rgb('+n+','+n+','+n+')'}
+function grad(y,h,...a){let g=c.createLinearGradient(0,y,0,h);a.forEach((v,i)=>g.addColorStop(i/(a.length-1),color(v)));return g}
+function fill(p,a,b,w){if(a){c.fillStyle=color(a);c.fill(p)}if(b){c.strokeStyle=color(b);c.lineWidth=w;c.stroke(p)}}
+function path(s,...v){fill(new Path2D(s),...v)}
+function oval(x,y,a,b,col,an=0,st,w=1){let p=new Path2D;p.ellipse(x,y,a,b,an,0,2*PI);fill(p,col,st,w)}
+function box(x,y,w,h,a,r=0,b,l=1){let p=new Path2D;p.roundRect(x,y,w,h,r);fill(p,a,b,l)}
+function start(x,y,s=1,a=0){c.save();c.translate(x,y);c.rotate(a);c.scale(s,s)}
+function end(){c.restore()}
+const dark='#231e2f',cream='#ffedbe',red='#d9341b',gold='#ffb339',petrol='#193841'
+const paper=document.createElement('canvas');paper.width=W;paper.height=H
+let pc=paper.getContext('2d'),noise=pc.createImageData(W,H)
+for(let i=0;i<noise.data.length;i+=4){let v=rng()*255;noise.data.set([v,v,v,25],i)}
+pc.putImageData(noise,0,0)
+function tree(x,y,s,index,near=false){
+ if(x+s*120<0||x-s*120>W)return
+ start(x,y,s);seed=index*811+31
+ const k=near?['#322536','#562235','#822d2a','#b94321']:index%3?['#72283a','#ad3823','#de561b','#ff9c28']:['#913721','#e66412','#f79612','#ffd45b']
+ const trunk=near?dark:'#513142'
+ for(let i=0;i<24;i++){
+ let dx=sin(i*7)*rng()*61,dy=-217+rng()*125+Math.abs(dx)*.74,r=23+rng()*29
+ oval(dx,dy,r,r*1.15,k[i<10?0:i<19?1:2]);oval(dx+8,dy-r*.55,r*.8,r*.65,k[i<13?1:3])
+ for(let j=0;j<8;j++)oval(dx+(rng()-.5)*2*r,dy-r*.75+rng()*r*.4,1+rng()*5,1+rng()*3,k[j%2+2],rng())
+ }
+ if(near){end();return}
+ path('M-12 1L-4 -98L-48 -157L-4 -116L4 -213L6 -140L52 -186L6 -129L5 -60L37 -110L6 -48L12 1Z',trunk)
+ path('M3 -16L2 -86M-1 -110L-28 -139M8 -134L34 -163',null,'#ce7450',1.7);end()
+}
+function farm(x,y){
+ start(x,y)
+ for(let i=0;i<8;i++)oval(-96+i*31,-12,30,28+19*sin(i),'#ae5235')
+ box(-86,-108,39,108,'#b96a4a',4);oval(-67,-108,20,15,'#623740');box(-86,-108,9,108,'#ffa55a')
+ box(-36,-61,129,62,'#a6402a');path('M-41 -58L-14 -97L62 -97L95 -58Z','#462d40');path('M-36 0V-58L-8 -95L23 -58V0Z','#eb6a2d')
+ path('M-43 -53L-9 -97L28 -54M-37 -54H23',null,cream,4)
+ box(-23,-34,29,34,'#653141');path('M-22 -33L4 -1M4 -33L-22 -1',null,cream,2)
+ for(let i=0;i<3;i++)box(33+20*i,-42,9,15,cream)
+ oval(-9,-66,6,6,cream);end()
+}
+function land(t,d,stop){
+ seed=346
+ box(0,0,W,H,grad(0,401,'#446881','#ee9476','#ffc46c','#ffedab'))
+ let sun=1060-d*.028
+ oval(sun,179,94,94,'#ffdf84');oval(sun,179,87,87,'#fff5be')
+ for(let i=0;i<32;i++){
+  let x=(rng()*1580+200-d*.042+1580)%1580-120,y=25+rng()*219
+  c.globalAlpha=.18+rng()*.35;oval(x,y,12+rng()*135,rng()*4+1,cream)
+ }c.globalAlpha=1
+ for(let j=0;j<6;j++){
+  let x=1030-j*55-t*26,y=99-22*sin(j)+j*5
+  start(x,y,1-j*.06);let a=9*sin(t*3+j)
+  path('M-13 '+a+'Q-5 -2 0 3Q6 -3 15 '+a,null,'#513446',2.7);end()
+ }
+ for(let j=0;j<3;j++){
+ let p=new Path2D;p.moveTo(-20,512)
+ for(let x=-20;x<1320;x+=8){let q=x+d*(.048+j*.034)+j*300
+ p.lineTo(x,280+j*52+31*sin(q*.009)+15*sin(q*.022)+6*cos(q*.038)+rng()*4)}
+ p.lineTo(1320,520);fill(p,['#be7771','#965869','#563b52'][j])
+ }
+ box(0,404,W,132,grad(404,505,'#ffbd47','#b75827','#833832'))
+ farm(1340-d*.19,386)
+ seed=83
+ for(let i=0;i<125;i++){
+ let x=(rng()*1700-d*.28+1700)%1700-200
+ oval(x,414+rng()*61,rng()*75,1+rng()*3,['#ffe177','#d77221','#984024'][i%3])}
+ for(let i=0;i<13;i++)if(i!==9)tree(i*245+68-d*.56,449,.71+.55*(1+sin(i*47))*.5,i+4)
+ box(0,464,W,45,'#563137')
+ for(let i=0;i<2;i++)box(0,441+i*28,W,8,'#673636',0,'#fdab4d',2)
+ for(let i=-1;i<10;i++){let x=i*175-(d*.86%175);box(x,418,15,80,'#542838',3);box(x,418,4,77,'#dc8041')}
+ box(0,489,W,215,grad(489,690,'#d47c4b','#7e4540','#3b2b38'))
+ box(0,497,W,4,'#ffc572');box(0,611,W,4,'#e19a60')
+ seed=23
+ for(let i=0;i<360;i++){let x=(rng()*1600-d%1600+1600)%1600-155;oval(x,506+rng()*166,1+52*rng(),.4+rng()*1.2,i%3?'#ffb870':'#503238')}
+ for(let i=0;i<7;i++)box(i*244-d%244,640,130,8,'#ffd081')
+}
+function wheel(x,turn){
+ start(x,0)
+ oval(0,0,63,63,dark);oval(0,0,56,56,'#332737',0,'#604449',3)
+ oval(0,0,47,47,'#ffdd9d');oval(0,0,36,36,'#73283a')
+ start(0,0,1,turn)
+ for(let i=0;i<6;i++){oval(0,29,4,3,dark);box(-2,-62,4,3,'#67434a');c.rotate(PI/3)}
+ end()
+ oval(0,0,24,24,grad(-24,24,cream,'#f7bf75','#724551','#ffb15c'),0,dark,3)
+ oval(0,-4,13,8,'#fff9d6');oval(-2,2,7,7,'#b64a24');end()
+}
+function pumpkin(x,y,s,a){
+ start(x,y,s,a)
+ path('M-8 -25Q3 -35 -2 -48L8 -46L6 -25','#514432',dark,3)
+ oval(0,0,45,34,'#a53815',0,'#703022',3)
+ for(let i=-1;i<=1;i++){oval(i*21,0,17,32,i<0?'#c4410b':'#f8710b',.12*i,'#ac390e',2);oval(i*21+4,-18,6,11,'#ffb62a',.2*i)}
+ end()
+}
+function leaf(x,y,ang,size=1){
+ start(x,y,size,ang)
+ path('M0 28Q1 13 0 2',null,dark,2)
+ path('M0 13L-21 16L-17 10L-33 0L-24 -3L-24 -14L-10 -8L-12 -26L-5 -22L0 -37L6 -22L12 -26L10 -8L24 -14L24 -3L33 0L17 10L21 16Z','#e82912','#7c201e',1.8)
+ path('M0 -33L4 -17L10 -22L7 0L17 -6L13 2L24 1L12 9L0 13Z','#ff7922')
+ path('M0 12V-20M-16 -4L0 6L17 -4',null,'#ffcf57',1.6);end()
+}
+function pup(t,k){
+ let tilt=-.08-.28*S((t-4.6)/1.4)+.12*S((t-6.35)/.5)+.045*sin(6*t)*(1-k)
+ let lift=-5*sin(t*7)*(1-k)-13*S((t-4)/1.5)
+ start(12,-177+lift,1,tilt)
+ path('M-48 68Q-35 13 -42 -8Q-41 -57 4 -56Q35 -59 45 -26L54 -10L82 -9Q92 19 59 25L53 40L38 40L22 80Z',grad(-62,60,'#ffefad','#ffb542','#b05020'),dark,4)
+ path('M30 -52Q44 -30 44 -20L54 -10L85 -10Q95 16 61 22Q42 46 19 70L-4 65Q35 5 21 -5Q14 -26 30 -52','#fff0c8')
+ path('M29 9Q48 23 75 10Q68 35 45 32Z',dark)
+ path('M47 23Q64 15 65 29L63 40Q53 53 46 41Z','#f37565',dark,2)
+ path('M47 23L54 34',null,'#ad4440',2)
+ let wag=(1-k)*sin(14*t)*13+34*k
+ start(-21,-31,1,-wag*.024)
+ path('M13 -6Q0 -20 -15 -7Q-43 10 -91 2Q-91 14 -76 21L-85 22Q-69 42 -52 42Q-27 52 -14 35Q8 21 13 -6',grad(-14,48,'#b45b20','#7c3520','#442336'),dark,3)
+ path('M1 -6Q-28 17 -69 10',null,'#eb9435',4);end()
+ let blink=Math.min(1,Math.abs(t-1.85)*11,Math.abs(t-6.51)*11)
+ oval(26,-18,11,14*blink+.8,cream,0,dark,2)
+ if(blink>.4){oval(29,-18-3*k,8,10*blink,dark);oval(31,-23-3*k,3,3,'#ffffff')}
+ path('M13 -35Q19 -43 29 -40',null,'#673427',4)
+ oval(80,-7,13,10,dark,-.15);oval(83,-11,5,2,'#987075')
+ for(let i=0;i<3;i++)oval(54+i*6,2+i%2*4,1.4,1.4,'#af602e')
+ path('M-43 39L22 54L19 69L-48 54Z','#0e8983',dark,3)
+ oval(13,65,8,8,gold,0,dark,2)
+ let flutter=sin(12*t)*10*(1-k)
+ path('M-37 44Q-66 '+(20+flutter)+' -114 '+(38+flutter)+'L-96 '+(50+flutter)+'L-111 '+(59+flutter)+'Q-77 48 -39 59Z','#159c99',dark,3)
+ let a=S((t-3.3)/3.05),tail=1-a
+ if(t>=3.3)leaf(96+tail*(750+90*sin(6*t)),-36-tail*(356+158*sin(5*t)),tail*13+.58,.92)
+ end()
+}
+function truck(t,d,k){
+ let j=(sin(t*11)*2.1+sin(t*21))*(1-k)
+ oval(0,61,354,16,'#512636')
+ box(-296,-54,590,71,dark,20)
+ wheel(-207,d/63);wheel(209,d/63)
+ start(0,j)
+ for(let i=0;i<4;i++)pumpkin(-271+57*i,-137-(i%2)*31,.92,.32*sin(i*5))
+ for(let i=0;i<3;i++)pumpkin(-269+73*i,-121,1.04,.28*cos(i*12))
+ path('M-324 -120H-77L-72 -237Q-70 -265 -26 -266L64 -265Q95 -265 110 -235L160 -132L263 -122Q309 -118 313 -70L317 -5L285 1Q278 -77 209 -77Q137 -77 133 3H-127Q-131 -77 -207 -77Q-281 -77 -285 2H-319Z',grad(-263,-12,'#ff822b','#f75120','#d3291b','#9a2023','#5b1b2c'),dark,5)
+ path('M-70 -236Q-68 -269 -26 -268H71Q98 -268 110 -236Q63 -249 -70 -236',cream,dark,3)
+ path('M-51 -131L-50 -213Q-50 -228 -36 -228H57L75 -130Z',grad(-228,-130,petrol,'#508789'),dark,5)
+ path('M73 -227L91 -224L137 -131H92Z','#ffc56d',dark,4)
+ path('M-40 -211V-135H25V-211Z','#3b2733')
+ path('M104 -179L80 -148M71 -140L111 -161',null,dark,6)
+ path('M-75 -121V-16H114V-121',null,'#722030',3)
+ box(-333,-134,258,19,'#ae2618',5,dark,3);box(-331,-133,252,5,'#ff9e44',2)
+ for(let x=-315;x<-95;x+=38)box(x,-111,8,29,'#852327',3)
+ path('M-67 -119H145L265 -109',null,'#ffbf61',5)
+ box(-50,-105,31,9,cream,4,dark,2)
+ for(let i=0;i<5;i++)box(176+i*11,-107,6,19,'#7e1b20',3)
+ for(let x of [-207,209]){
+ path('M'+(x-82)+' 0a82 82 0 0 1 164 0',null,dark,16)
+ path('M'+(x-82)+' 0a82 82 0 0 1 164 0',null,red,10)
+ path('M'+(x-64)+' -53q54 -60 123 -4',null,'#ff8142',4)
+ }
+ box(-126,0,256,13,'#e79954',5,dark,3);box(-341,-14,53,19,cream,6,dark,3);box(292,-14,52,19,cream,6,dark,3)
+ box(-330,-82,16,34,'#ff5530',4,dark,3);oval(305,-77,13,22,'#ffb12c',0,dark,4);oval(309,-78,8,16,cream)
+ start(26,-65,.64);oval(0,0,60,44,'#ffc459',0,'#761f24',4)
+ path('M-40 17Q-26 -23 0 -4Q21 -22 40 16Z','#1d5152');oval(2,-18,12,12,'#e93917');end()
+ pup(t,k)
+ box(-57,-135,135,10,cream,3,dark,2)
+ for(let x of [-21,34]){
+ oval(x,-129,17,13,'#ffc25d',0,dark,3)
+ for(let i=0;i<3;i++)oval(x-9+i*9,-123,5,8,'#ffdfa0',0,'#a54c2d',1)
+ }
+ box(103,-152,4,26,dark);oval(103,-156,12,8,'#c54820',-.25,dark,3)
+ end()
+}
+function render(n,grey){
+ mono=grey;c.lineCap=c.lineJoin='round'
+ let t=n/24,v=Math.min(1,Math.max(0,(t-3.4)/2.6)),k=S(v)
+ let d=536*(Math.min(3.4,t)+2.6*(v-pow(v,3)+.5*pow(v,4)))
+ land(t,d,k)
+ let zoom=.91+.065*sin(.85*t)+.69*S((t-4.8)/2.8)
+ start(522+122*S(t/3)-62*S((t-5)/2),539+98*(zoom-1),zoom);truck(t,d,k);end()
+ for(let i=0;i<2;i++){
+ let x=1515+1650*i-d*1.34
+ start(x,732,1)
+ path('M-38 0L-6 -555L-209 -785L-139 -759L-7 -613L-2 -785L49 -772L16 -475L206 -749L115 -574L14 -444L31 0Z',dark)
+ path('M16 -439L22 -70L11 -187L7 -427L81 -519Z','#6f372c')
+ tree(0,-402,2.64,17+i,true)
+ end()
+}
+seed=47
+for(let i=0;i<70;i++){
+ let x=(rng()*1650+1650-(d*.94+t*19)%1650)%1650-120
+ let y=38+rng()*530+12*sin(t+i)
+ if(x>270&&x<1010&&y>200){rng();continue}
+ oval(x,y,1+rng()*3,1.5,cream,.8*sin(i+t))
+}
+ seed=11
+ for(let i=0;i<94;i++){
+ let x=(i*29-(d*1.36)%1650+1650)%1650-104
+ let y=710-rng()*27
+ oval(x,y,17+rng()*64,12+rng()*25,i%2?dark:'#492431')
+ for(let j=0;j<4;j++)oval(x+rng()*34,y-rng()*42,4,10+rng()*16,j===1?'#c84a1c':dark,-.86+rng())
+ }
+ if(!grey){
+ c.globalCompositeOperation='overlay';c.drawImage(paper,0,0);c.globalCompositeOperation='source-over'
+ }
+ return view
+}
+let mode='art',f=0,running=false,timer=0
+function seek(i){
+ f=i;by('time').value=i;by('num').textContent=String(i).padStart(3,'0')+' / 188'
+ render(i,mode==='draft')
+ if(mode==='split'){
+ c.save();c.beginPath();c.rect(0,0,W*by('edge').value/100,H);c.clip();render(i,true);c.restore()
+ }
+ return view
+}
+function choose(m){mode=m;for(let id of ['art','draft','split'])by(id).setAttribute('aria-pressed',id===mode)
+ by('edge').hidden=mode!=='split';seek(f)}
+function pause(){cancelAnimationFrame(timer);running=false;by('play').textContent='Play'}
+by('play').onclick=()=>{if(running)return pause()
+ let begin=performance.now()-(f===188?0:f)*1000/24
+ running=true;by('play').textContent='Pause'
+ function run(t){let i=Math.min(188,Math.max(0,Math.floor((t-begin)*.024)));if(i!==f)seek(i);if(i===188)pause();else timer=requestAnimationFrame(run)}
+ timer=requestAnimationFrame(run)}
+for(let id of ['art','draft','split'])by(id).onclick=()=>choose(id)
+by('time').oninput=e=>{pause();seek(+e.target.value)}
+by('edge').oninput=()=>seek(f)
+function saveBlob(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+by('save').onclick=()=>{pause();view.toBlob(b=>saveBlob(b,mode+'-'+f+'.png'))}
+choose('art')
+
+// One video track. Each encoded sample is exactly one tick at 24 Hz.
+function mp4(samples,config){
+ const flat=(...a)=>{let size=a.reduce((n,v)=>n+v.length,0),out=new Uint8Array(size),i=0;for(let v of a){out.set(v,i);i+=v.length}return out}
+ const str=t=>new TextEncoder().encode(t),zero=n=>new Uint8Array(n)
+ const u=(...n)=>new Uint8Array(n.flatMap(i=>[i>>>24,i>>>16,i>>>8,i]))
+ const sh=(...n)=>new Uint8Array(n.flatMap(i=>[i>>>8,i]))
+ const atom=(id,...p)=>flat(u(8+p.reduce((n,a)=>n+a.length,0)),str(id),...p)
+ const full=(id,...p)=>atom(id,u(0),...p)
+ let ft=atom('ftyp',str('isom'),u(512),str('isomiso2avc1mp41'))
+ let matrix=u(65536,0,0,0,65536,0,0,0,1073741824)
+ let mv=full('mvhd',u(0,0,24,N,65536),sh(256),zero(10),matrix,zero(24),u(2))
+ let tk=atom('tkhd',u(7,0,0,1,0,N),zero(16),matrix,u(W*65536,H*65536))
+ let md=full('mdhd',u(0,0,24,N),sh(21956,0))
+ let h=full('hdlr',u(0),str('vide'),zero(12),str('Teruns'),zero(1))
+ let avc=atom('avc1',zero(6),sh(1),zero(16),sh(W,H),u(4718592,4718592,0),sh(1),zero(32),sh(24,65535),atom('avcC',config))
+ let keys=samples.map((s,i)=>s.key?i+1:0).filter(Boolean)
+ let table=atom('stbl',full('stsd',u(1),avc),full('stts',u(1,N,1)),full('stss',u(keys.length,...keys)),full('stsc',u(1,1,N,1)),full('stsz',u(0,N,...samples.map(s=>s.length))),full('stco',u(1,ft.length+8)))
+ let info=atom('minf',atom('vmhd',u(1),zero(8)),atom('dinf',full('dref',u(1),atom('url ',u(1)))),table)
+ return new Blob([ft,atom('mdat',...samples),atom('moov',mv,atom('trak',tk,atom('mdia',md,h,info)))],{type:'video/mp4'})
+}
+async function encode(grey){
+ pause()
+ let out=by('msg'),controls=document.querySelectorAll('button,input'),enc,problem
+ controls.forEach(el=>el.disabled=true)
+ try{
+ const cfg={codec:'avc1.420020',width:W,height:H,framerate:24,bitrate:5500000,latencyMode:'realtime',avc:{format:'avc'},hardwareAcceleration:'prefer-software'}
+ if(!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(cfg)).supported)throw Error('H.264 encoding unavailable. Use desktop Chrome with WebCodecs enabled.')
+ let blocks=[],config
+ enc=new VideoEncoder({output:(chunk,meta)=>{
+ if(meta.decoderConfig?.description)config=new Uint8Array(meta.decoderConfig.description)
+ let bytes=new Uint8Array(chunk.byteLength);chunk.copyTo(bytes);bytes.key=chunk.type==='key';bytes.ts=chunk.timestamp;blocks.push(bytes)
+ },error:e=>problem=e})
+ enc.configure(cfg)
+ for(let i=0;i<N;i++){
+ if(problem)throw problem
+ while(enc.encodeQueueSize>3)await new Promise(done=>setTimeout(done,5))
+ let frame=new VideoFrame(render(i,grey),{timestamp:Math.round(i*1e6/24)})
+ enc.encode(frame,{keyFrame:i%48===0});frame.close()
+ if(i%4===0){out.textContent='Rendering '+(i+1)+' / '+N;await new Promise(done=>setTimeout(done,1))}
+ }
+ await enc.flush()
+ if(blocks.length!==N||!config||blocks.some((b,i)=>b.ts!==Math.round(i*1e6/24)))throw Error('Encoder dropped or reordered frames. Retry on desktop.')
+ saveBlob(mp4(blocks,config),grey?'structure.mp4':'paint.mp4');out.textContent='Ready · 189 frames at 24 fps'
+ }catch(e){out.textContent=e.message}
+ finally{if(enc&&enc.state!=='closed')enc.close();controls.forEach(el=>el.disabled=false);seek(f)}
+}
+by('exporter').onclick=()=>encode(true)
+by('beauty').onclick=()=>encode(false)
+
+</script></html>
